@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="styles.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#5980a6">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Service Log">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<script src="https://unpkg.com/lucide@0.451.0/dist/umd/lucide.js"></script>
+<style>
+  body { margin:0; background: var(--color-neutral-200); }
+  @media (display-mode: standalone), (display-mode: fullscreen) {
+    .app-outer { padding: 0 !important; align-items: stretch !important; }
+    .app-shell { width: 100% !important; height: 100vh !important; height: 100dvh !important; border: 0 !important;
+      padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
+    .app-shell > .corner, .install-cta { display: none !important; }
+  }
+  a { color: var(--color-accent-700); }
+  a:hover { color: var(--color-accent); }
+  .scroll::-webkit-scrollbar { width: 0; }
+  [data-lucide] { stroke-width: 1.5; }
+</style>
+</helmet>
+<div class="app-outer" style="min-height:100vh;display:flex;align-items:center;justify-content:center;padding:32px 16px;font-family:var(--font-body)">
+  <div class="blueprint app-shell" style="width:390px;height:844px;display:flex;flex-direction:column;background:var(--color-bg);position:relative">
+    <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+
+    <div style="display:flex;align-items:baseline;gap:8px;padding:18px 18px 12px;border-bottom:1px solid var(--color-divider)">
+      <span style="font-family:var(--font-heading);font-weight:600;font-size:19px;letter-spacing:-0.01em">SERVICE&nbsp;LOG</span>
+      <span style="font-size:10px;letter-spacing:0.12em;text-transform:uppercase;color:var(--color-accent-700);margin-right:auto">{{ fleetLabel }}</span>
+      <button class="btn btn-ghost" onClick="{{ openAddAsset }}" style="font-size:12px;letter-spacing:0.06em;text-transform:uppercase">+ Asset</button>
+    </div>
+
+    <sc-if value="{{ canInstall }}" hint-placeholder-val="{{ false }}">
+      <div class="install-cta" style="display:flex;align-items:center;gap:10px;padding:10px 18px;border-bottom:1px solid var(--color-divider);background:var(--color-accent-100)">
+        <i data-lucide="download" style="width:16px;height:16px;color:var(--color-accent-700);flex:none"></i>
+        <span style="flex:1;font-size:12px;color:var(--color-accent-800);line-height:1.3">Install Service Log for offline use on this device</span>
+        <button class="btn btn-primary blueprint" onClick="{{ install }}" style="font-size:11px;padding:4px 10px;letter-spacing:0.06em;text-transform:uppercase">
+          <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>Install</button>
+      </div>
+    </sc-if>
+
+    <div class="scroll" style="flex:1;overflow-y:auto;padding:16px 18px 24px">
+
+      <sc-if value="{{ onDue }}" hint-placeholder-val="{{ true }}">
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--color-divider);border:1px solid var(--color-divider);margin-bottom:20px">
+          <div style="background:var(--color-bg);padding:10px 8px">
+            <div style="font-family:var(--font-heading);font-size:28px;line-height:1">{{ overdueCount }}</div>
+            <div style="font-size:9px;letter-spacing:0.1em;text-transform:uppercase;color:var(--color-accent-700)">Overdue</div>
+          </div>
+          <div style="background:var(--color-bg);padding:10px 8px">
+            <div style="font-family:var(--font-heading);font-size:28px;line-height:1">{{ soonCount }}</div>
+            <div style="font-size:9px;letter-spacing:0.1em;text-transform:uppercase;color:color-mix(in srgb, var(--color-text) 55%, transparent)">Due soon</div>
+          </div>
+          <div style="background:var(--color-bg);padding:10px 8px">
+            <div style="font-family:var(--font-heading);font-size:28px;line-height:1">{{ assetCount }}</div>
+            <div style="font-size:9px;letter-spacing:0.1em;text-transform:uppercase;color:color-mix(in srgb, var(--color-text) 55%, transparent)">Assets</div>
+          </div>
+        </div>
+
+        <h6 style="margin:0 0 10px">Next up</h6>
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <sc-for list="{{ dueItems }}" as="row" hint-placeholder-count="4">
+            <div class="card blueprint" style="gap:8px;padding:12px">
+              <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+              <div style="display:flex;align-items:flex-start;gap:8px">
+                <div style="flex:1">
+                  <div style="font-family:var(--font-heading);font-weight:600;font-size:16px;line-height:1.15">{{ row.itemName }}</div>
+                  <div style="font-size:11px;letter-spacing:0.06em;text-transform:uppercase;color:color-mix(in srgb, var(--color-text) 55%, transparent)">{{ row.assetLabel }}</div>
+                </div>
+                <span class="{{ row.tagClass }}">{{ row.statusText }}</span>
+              </div>
+              <div style="height:6px;background:var(--color-neutral-200);position:relative">
+                <div style="position:absolute;inset:0 auto 0 0;width:{{ row.barPct }};background:{{ row.barBg }}"></div>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;font-size:11px;color:color-mix(in srgb, var(--color-text) 60%, transparent)">
+                <span>{{ row.meterLabel }}</span>
+                <span style="opacity:0.5">/</span>
+                <span>due {{ row.dueLabel }}</span>
+                <button class="btn btn-secondary" onClick="{{ row.onLog }}" style="margin-left:auto;font-size:11px;padding:4px 10px;letter-spacing:0.06em;text-transform:uppercase">Log service</button>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ onAssets }}" hint-placeholder-val="{{ false }}">
+        <h6 style="margin:0 0 10px">Fleet</h6>
+        <div style="display:flex;flex-direction:column;gap:1px;background:var(--color-divider);border-top:1px solid var(--color-divider);border-bottom:1px solid var(--color-divider)">
+          <sc-for list="{{ assetRows }}" as="a" hint-placeholder-count="6">
+            <div onClick="{{ a.onOpen }}" style="background:var(--color-bg);padding:12px 4px;display:flex;align-items:center;gap:10px;cursor:pointer">
+              <div style="flex:1">
+                <div style="font-family:var(--font-heading);font-weight:600;font-size:16px;line-height:1.2">{{ a.name }}</div>
+                <div style="font-size:11px;color:color-mix(in srgb, var(--color-text) 55%, transparent)">{{ a.code }} &middot; {{ a.meterLabel }}</div>
+              </div>
+              <span class="{{ a.tagClass }}">{{ a.statusText }}</span>
+              <i data-lucide="chevron-right" style="width:16px;height:16px;color:var(--color-accent)"></i>
+            </div>
+          </sc-for>
+        </div>
+        <button class="btn btn-primary btn-block blueprint" onClick="{{ openAddAsset }}" style="margin-top:16px;letter-spacing:0.06em;text-transform:uppercase">
+          <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>Add asset</button>
+      </sc-if>
+
+      <sc-if value="{{ onDetail }}" hint-placeholder-val="{{ false }}">
+        <button class="btn btn-ghost" onClick="{{ backToAssets }}" style="padding:0;margin-bottom:12px;font-size:12px;letter-spacing:0.06em;text-transform:uppercase">&larr; Fleet</button>
+        <div style="display:flex;align-items:flex-start;gap:8px;margin-bottom:4px">
+          <h3 style="margin:0;flex:1">{{ detailName }}</h3>
+          <button class="btn btn-secondary" onClick="{{ openEditAsset }}" style="font-size:11px;padding:4px 10px;letter-spacing:0.06em;text-transform:uppercase">Edit</button>
+        </div>
+        <div style="font-size:11px;letter-spacing:0.06em;text-transform:uppercase;color:color-mix(in srgb, var(--color-text) 55%, transparent);margin-bottom:16px">{{ detailCode }}</div>
+
+        <div class="blueprint" style="padding:12px;display:flex;align-items:center;gap:10px;margin-bottom:20px">
+          <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+          <div style="flex:1">
+            <div style="font-size:9px;letter-spacing:0.1em;text-transform:uppercase;color:var(--color-accent-700)">Current reading</div>
+            <div style="font-family:var(--font-heading);font-size:26px;line-height:1.1">{{ detailMeterLabel }}</div>
+          </div>
+          <button class="btn btn-secondary" onClick="{{ openMeter }}" style="font-size:11px;padding:5px 10px;letter-spacing:0.06em;text-transform:uppercase">Update</button>
+        </div>
+
+        <h6 style="margin:0 0 10px">Maintenance items</h6>
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <sc-for list="{{ detailItems }}" as="it" hint-placeholder-count="3">
+            <div class="card blueprint" style="gap:8px;padding:12px">
+              <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>
+              <div style="display:flex;align-items:flex-start;gap:8px">
+                <div style="flex:1">
+                  <div style="font-family:var(--font-heading);font-weight:600;font-size:16px;line-height:1.15">{{ it.itemName }}</div>
+                  <div style="font-size:11px;color:color-mix(in srgb, var(--color-text) 55%, transparent)">every {{ it.intervalLabel }} &middot; last {{ it.lastLabel }}</div>
+                </div>
+                <span class="{{ it.tagClass }}">{{ it.statusText }}</span>
+              </div>
+              <div style="height:6px;background:var(--color-neutral-200);position:relative">
+                <div style="position:absolute;inset:0 auto 0 0;width:{{ it.barPct }};background:{{ it.barBg }}"></div>
+              </div>
+              <div style="display:flex;gap:8px">
+                <button class="btn btn-secondary" onClick="{{ it.onEdit }}" style="font-size:11px;padding:4px 10px;letter-spacing:0.06em;text-transform:uppercase">Edit</button>
+                <button class="btn btn-secondary" onClick="{{ it.onLog }}" style="font-size:11px;padding:4px 10px;letter-spacing:0.06em;text-transform:uppercase">Log service</button>
+                <button class="btn btn-ghost" onClick="{{ it.onDelete }}" style="margin-left:auto;font-size:11px;letter-spacing:0.06em;text-transform:uppercase">Remove</button>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+        <button class="btn btn-primary btn-block blueprint" onClick="{{ openAddItem }}" style="margin-top:16px;letter-spacing:0.06em;text-transform:uppercase">
+          <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>Add maintenance item</button>
+
+        <h6 style="margin:24px 0 8px">Service history</h6>
+        <table class="table">
+          <tbody>
+            <sc-for list="{{ detailHistory }}" as="h" hint-placeholder-count="3">
+              <tr>
+                <td style="width:34%;font-size:12px;color:color-mix(in srgb, var(--color-text) 60%, transparent)">{{ h.when }}</td>
+                <td style="font-size:13px">{{ h.what }}</td>
+                <td style="text-align:right;font-size:12px;white-space:nowrap">{{ h.at }}</td>
+              </tr>
+            </sc-for>
+          </tbody>
+        </table>
+      </sc-if>
+
+      <sc-if value="{{ onAlerts }}" hint-placeholder-val="{{ false }}">
+        <h6 style="margin:0 0 10px">Alerts</h6>
+        <div style="display:flex;flex-direction:column;gap:1px;background:var(--color-divider);border-top:1px solid var(--color-divider);border-bottom:1px solid var(--color-divider)">
+          <sc-for list="{{ alerts }}" as="al" hint-placeholder-count="4">
+            <div style="background:var(--color-bg);padding:12px 4px;display:flex;gap:10px;align-items:flex-start">
+              <i data-lucide="{{ al.icon }}" style="width:16px;height:16px;margin-top:3px;color:var(--color-accent);flex:none"></i>
+              <div style="flex:1">
+                <div style="font-size:13px;line-height:1.35">{{ al.text }}</div>
+                <div style="font-size:11px;color:color-mix(in srgb, var(--color-text) 50%, transparent)">{{ al.meta }}</div>
+              </div>
+              <button class="btn btn-secondary" onClick="{{ al.onLog }}" style="font-size:11px;padding:4px 10px;letter-spacing:0.06em;text-transform:uppercase">Log</button>
+            </div>
+          </sc-for>
+        </div>
+
+        <h6 style="margin:24px 0 10px">Notify me</h6>
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <sc-for list="{{ toggles }}" as="t" hint-placeholder-count="3">
+            <label style="display:flex;align-items:center;gap:10px;cursor:pointer;font-size:13px">
+              <span style="flex:1">{{ t.label }}</span>
+              <span style="width:34px;height:18px;border:1px solid var(--color-divider);position:relative;background:{{ t.trackBg }}">
+                <input type="checkbox" checked="{{ t.on }}" onChange="{{ t.onToggle }}" style="position:absolute;opacity:0;width:0;height:0">
+                <span style="position:absolute;top:2px;left:{{ t.knobLeft }};width:12px;height:12px;background:{{ t.knobBg }}"></span>
+              </span>
+            </label>
+          </sc-for>
+          <div class="field" style="margin-top:4px">
+            <label>Warn me when an item is within this share of its interval</label>
+            <div style="display:flex;align-items:center;gap:10px">
+              <input class="input" type="range" min="2" max="30" step="1" value="{{ thresholdVal }}" onChange="{{ setThreshold }}" style="padding:0;background:transparent;border:0;accent-color:var(--color-accent)">
+              <span style="font-family:var(--font-heading);font-size:16px;min-width:40px;text-align:right">{{ thresholdLabel }}</span>
+            </div>
+          </div>
+        </div>
+      </sc-if>
+    </div>
+
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--color-divider)">
+      <button onClick="{{ goDue }}" style="background:{{ dueTabBg }};color:{{ dueTabFg }};border:0;border-right:1px solid var(--color-divider);padding:12px 4px;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;font-family:var(--font-heading);font-size:11px;letter-spacing:0.1em;text-transform:uppercase">
+        <i data-lucide="gauge" style="width:18px;height:18px"></i>Due
+      </button>
+      <button onClick="{{ goAssets }}" style="background:{{ assetsTabBg }};color:{{ assetsTabFg }};border:0;border-right:1px solid var(--color-divider);padding:12px 4px;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;font-family:var(--font-heading);font-size:11px;letter-spacing:0.1em;text-transform:uppercase">
+        <i data-lucide="truck" style="width:18px;height:18px"></i>Fleet
+      </button>
+      <button onClick="{{ goAlerts }}" style="background:{{ alertsTabBg }};color:{{ alertsTabFg }};border:0;padding:12px 4px;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;font-family:var(--font-heading);font-size:11px;letter-spacing:0.1em;text-transform:uppercase">
+        <i data-lucide="bell" style="width:18px;height:18px"></i>Alerts
+      </button>
+    </div>
+
+    <sc-if value="{{ modalOpen }}" hint-placeholder-val="{{ false }}">
+      <div style="position:absolute;inset:0;background:color-mix(in srgb, var(--color-neutral-900) 50%, transparent);display:flex;align-items:flex-end">
+        <div style="width:100%;background:var(--color-bg);border-top:1px solid var(--color-divider);padding:18px;display:flex;flex-direction:column;gap:12px;max-height:90%;overflow-y:auto">
+          <div style="display:flex;align-items:baseline;gap:8px">
+            <h4 style="margin:0;flex:1">{{ modalTitle }}</h4>
+            <span style="font-size:11px;color:color-mix(in srgb, var(--color-text) 55%, transparent)">{{ modalSub }}</span>
+          </div>
+          <sc-for list="{{ modalFields }}" as="f" hint-placeholder-count="3">
+            <div class="field">
+              <label>{{ f.label }}</label>
+              <input class="input" value="{{ f.value }}" onChange="{{ f.onChange }}" placeholder="{{ f.placeholder }}">
+            </div>
+          </sc-for>
+          <sc-if value="{{ modalHasUnit }}" hint-placeholder-val="{{ false }}">
+            <div class="field">
+              <label>Meter type</label>
+              <div class="seg">
+                <label class="seg-opt"><input type="radio" name="unit" checked="{{ unitIsHrs }}" onChange="{{ pickHours }}">Hours</label>
+                <label class="seg-opt"><input type="radio" name="unit" checked="{{ unitIsMi }}" onChange="{{ pickMiles }}">Miles</label>
+              </div>
+            </div>
+          </sc-if>
+          <div style="display:flex;gap:8px;margin-top:4px">
+            <button class="btn btn-secondary" onClick="{{ closeModal }}" style="flex:1;letter-spacing:0.06em;text-transform:uppercase">Cancel</button>
+            <button class="btn btn-primary blueprint" onClick="{{ saveModal }}" style="flex:1;letter-spacing:0.06em;text-transform:uppercase">
+              <i class="corner tl"></i><i class="corner tr"></i><i class="corner bl"></i><i class="corner br"></i>{{ modalCta }}</button>
+          </div>
+        </div>
+      </div>
+    </sc-if>
+  </div>
+</div>
+
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:460,&quot;height&quot;:920},&quot;fleetName&quot;:{&quot;editor&quot;:&quot;text&quot;,&quot;default&quot;:&quot;Ridgeline Grading&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;dueSoonThreshold&quot;:{&quot;editor&quot;:&quot;range&quot;,&quot;default&quot;:12,&quot;min&quot;:2,&quot;max&quot;:30,&quot;step&quot;:1,&quot;unit&quot;:&quot;%&quot;,&quot;tsType&quot;:&quot;number&quot;,&quot;section&quot;:&quot;Behavior&quot;}}">
+const UNITS = { hrs: "hrs", mi: "mi" };
+const SEED = [
+  { id: "a1", name: "CAT 320 Excavator", code: "EX-320", unit: "hrs", meter: 4520, items: [
+    { id: "i1", name: "Engine oil & filter", interval: 500, last: 3950 },
+    { id: "i2", name: "Hydraulic filter", interval: 1000, last: 3600 },
+    { id: "i3", name: "Track tension check", interval: 250, last: 4100 },
+    { id: "i4", name: "Coolant flush", interval: 2000, last: 2400 } ] },
+  { id: "a2", name: "Bobcat S650 Skid Steer", code: "SS-650", unit: "hrs", meter: 1863, items: [
+    { id: "i5", name: "Engine oil & filter", interval: 250, last: 1710 },
+    { id: "i6", name: "Air filter", interval: 500, last: 1500 },
+    { id: "i7", name: "Grease pivot pins", interval: 100, last: 1840 } ] },
+  { id: "a3", name: "Ford F-550 Dump Truck", code: "DT-01", unit: "mi", meter: 68420, items: [
+    { id: "i8", name: "Oil change", interval: 5000, last: 65200 },
+    { id: "i9", name: "Brake inspection", interval: 15000, last: 59000 },
+    { id: "i10", name: "Tire rotation", interval: 7500, last: 63000 } ] },
+  { id: "a4", name: "Ram 2500 Crew Cab", code: "PU-02", unit: "mi", meter: 41230, items: [
+    { id: "i11", name: "Oil change", interval: 5000, last: 38900 },
+    { id: "i12", name: "Tire rotation", interval: 7500, last: 36000 },
+    { id: "i13", name: "Transmission service", interval: 60000, last: 0 } ] },
+  { id: "a5", name: "Genie S-60 Boom Lift", code: "BL-60", unit: "hrs", meter: 992, items: [
+    { id: "i14", name: "Hydraulic oil change", interval: 1000, last: 400 },
+    { id: "i15", name: "Boom lubrication", interval: 250, last: 900 } ] },
+  { id: "a6", name: "Wacker Plate Compactor", code: "PC-11", unit: "hrs", meter: 470, items: [
+    { id: "i16", name: "Engine oil", interval: 100, last: 380 },
+    { id: "i17", name: "Belt inspection", interval: 50, last: 400 } ] },
+  { id: "a7", name: "Ford Transit Van", code: "VN-03", unit: "mi", meter: 82940, items: [
+    { id: "i18", name: "Oil change", interval: 5000, last: 81000 },
+    { id: "i19", name: "Spark plugs", interval: 60000, last: 30000 } ] }
+];
+
+const KEY = "service-log.v1";
+function loadSaved() {
+  try { const r = JSON.parse(localStorage.getItem(KEY)); return (r && Array.isArray(r.assets)) ? r : {}; }
+  catch (e) { return {}; }
+}
+const SAVED = loadSaved();
+
+class Component extends DCLogic {
+  state = {
+    tab: "due",
+    assetId: null,
+    canInstall: false,
+    assets: SAVED.assets || JSON.parse(JSON.stringify(SEED)),
+    history: SAVED.history || [
+      { id: "h1", assetId: "a1", when: "Aug 02", what: "Track tension check", at: "4,100 hrs" },
+      { id: "h2", assetId: "a1", when: "Jul 11", what: "Engine oil & filter", at: "3,950 hrs" },
+      { id: "h3", assetId: "a3", when: "Jul 28", what: "Oil change", at: "65,200 mi" }
+    ],
+    modal: null,
+    form: {},
+    notify: SAVED.notify || { overdue: true, soon: true, weekly: false },
+    threshold: SAVED.threshold ?? null
+  };
+
+  componentDidMount() {
+    this.icons();
+    window.addEventListener("beforeinstallprompt", this.onInstallPrompt);
+    if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    }
+  }
+  componentWillUnmount() { window.removeEventListener("beforeinstallprompt", this.onInstallPrompt); }
+  componentDidUpdate() { this.icons(); this.persist(); }
+
+  onInstallPrompt = e => { e.preventDefault(); this.deferredPrompt = e; this.setState({ canInstall: true }); };
+  install = () => {
+    const p = this.deferredPrompt;
+    this.deferredPrompt = null;
+    this.setState({ canInstall: false });
+    if (p) p.prompt();
+  };
+  persist() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify({
+        assets: this.state.assets, history: this.state.history,
+        notify: this.state.notify, threshold: this.state.threshold
+      }));
+    } catch (e) {}
+  }
+  icons() { try { window.lucide && window.lucide.createIcons(); } catch (e) {} }
+
+  get thresholdPct() {
+    return this.state.threshold ?? this.props.dueSoonThreshold ?? 12;
+  }
+  num(n) { return Number(n).toLocaleString("en-US"); }
+  fmt(n, unit) { return this.num(Math.round(n)) + " " + UNITS[unit]; }
+
+  status(asset, item) {
+    const due = item.last + item.interval;
+    const remaining = due - asset.meter;
+    const pct = Math.max(0, Math.min(1, (asset.meter - item.last) / item.interval));
+    const overdue = remaining <= 0;
+    const soon = !overdue && remaining <= item.interval * (this.thresholdPct / 100);
+    return {
+      due, remaining, pct, overdue, soon,
+      statusText: overdue ? "Overdue " + this.fmt(-remaining, asset.unit)
+        : soon ? "In " + this.fmt(remaining, asset.unit)
+        : this.fmt(remaining, asset.unit) + " left",
+      tagClass: overdue ? "tag tag-outline" : soon ? "tag tag-accent" : "tag tag-neutral",
+      barPct: overdue ? "100%" : Math.round(pct * 100) + "%",
+      barBg: overdue ? "var(--color-accent-900)" : soon ? "var(--color-accent)" : "var(--color-accent-400)",
+      sort: remaining / item.interval
+    };
+  }
+
+  allRows() {
+    const rows = [];
+    this.state.assets.forEach(a => a.items.forEach(it => {
+      const s = this.status(a, it);
+      rows.push({ asset: a, item: it, s });
+    }));
+    return rows.sort((x, y) => x.s.sort - y.s.sort);
+  }
+
+  find(id) { return this.state.assets.find(a => a.id === id); }
+  setField(k) { return e => this.setState({ form: { ...this.state.form, [k]: e.target.value } }); }
+
+  openLog(assetId, itemId) {
+    const a = this.find(assetId);
+    this.setState({ modal: { kind: "log", assetId, itemId }, form: { reading: String(a.meter) } });
+  }
+  openAddAsset = () => this.setState({ modal: { kind: "asset" }, form: { name: "", code: "", meter: "0", unit: "hrs" } });
+  openEditAsset = () => {
+    const a = this.find(this.state.assetId);
+    this.setState({ modal: { kind: "asset", assetId: a.id }, form: { name: a.name, code: a.code, meter: String(a.meter), unit: a.unit } });
+  };
+  openMeter = () => {
+    const a = this.find(this.state.assetId);
+    this.setState({ modal: { kind: "meter", assetId: a.id }, form: { meter: String(a.meter) } });
+  };
+  openAddItem = () => this.setState({ modal: { kind: "item", assetId: this.state.assetId }, form: { name: "", interval: "", last: String(this.find(this.state.assetId).meter) } });
+  openEditItem(assetId, itemId) {
+    const it = this.find(assetId).items.find(i => i.id === itemId);
+    this.setState({ modal: { kind: "item", assetId, itemId }, form: { name: it.name, interval: String(it.interval), last: String(it.last) } });
+  }
+  closeModal = () => this.setState({ modal: null, form: {} });
+
+  save = () => {
+    const m = this.state.modal, f = this.state.form;
+    if (!m) return;
+    const assets = this.state.assets.map(a => ({ ...a, items: a.items.map(i => ({ ...i })) }));
+    const A = id => assets.find(a => a.id === id);
+    let history = this.state.history;
+
+    if (m.kind === "asset") {
+      const meter = Number(f.meter) || 0;
+      if (m.assetId) {
+        const a = A(m.assetId);
+        a.name = f.name || a.name; a.code = f.code || a.code; a.unit = f.unit || a.unit; a.meter = meter;
+      } else {
+        if (!f.name) return this.closeModal();
+        assets.push({ id: "a" + Date.now(), name: f.name, code: f.code || "NEW", unit: f.unit || "hrs", meter, items: [] });
+      }
+    } else if (m.kind === "meter") {
+      A(m.assetId).meter = Number(f.meter) || 0;
+    } else if (m.kind === "item") {
+      const a = A(m.assetId);
+      const interval = Number(f.interval) || 0;
+      const last = Number(f.last) || 0;
+      if (m.itemId) {
+        const it = a.items.find(i => i.id === m.itemId);
+        it.name = f.name || it.name; it.interval = interval || it.interval; it.last = last;
+      } else {
+        if (!f.name || !interval) return this.closeModal();
+        a.items.push({ id: "i" + Date.now(), name: f.name, interval, last });
+      }
+    } else if (m.kind === "log") {
+      const a = A(m.assetId);
+      const it = a.items.find(i => i.id === m.itemId);
+      const reading = Number(f.reading) || a.meter;
+      it.last = reading;
+      if (reading > a.meter) a.meter = reading;
+      const d = new Date();
+      history = [{ id: "h" + Date.now(), assetId: a.id,
+        when: d.toLocaleDateString("en-US", { month: "short", day: "2-digit" }),
+        what: it.name, at: this.fmt(reading, a.unit) }, ...history];
+    }
+    this.setState({ assets, history, modal: null, form: {} });
+  };
+
+  removeItem(assetId, itemId) {
+    this.setState({ assets: this.state.assets.map(a => a.id === assetId ? { ...a, items: a.items.filter(i => i.id !== itemId) } : a) });
+  }
+
+  modalVals() {
+    const m = this.state.modal, f = this.state.form;
+    if (!m) return { modalOpen: false, modalFields: [], modalHasUnit: false };
+    const F = (label, key, placeholder) => ({ label, value: f[key] ?? "", placeholder: placeholder || "", onChange: this.setField(key) });
+    if (m.kind === "asset") {
+      return { modalOpen: true, modalHasUnit: true,
+        modalTitle: m.assetId ? "Edit asset" : "New asset",
+        modalSub: m.assetId ? this.find(m.assetId).code : "Owner only",
+        modalCta: "Save asset",
+        modalFields: [F("Name", "name", "e.g. CAT 320 Excavator"), F("Asset code", "code", "EX-320"), F("Current meter", "meter", "0")] };
+    }
+    if (m.kind === "meter") {
+      const a = this.find(m.assetId);
+      return { modalOpen: true, modalHasUnit: false, modalTitle: "Update reading", modalSub: a.code, modalCta: "Save reading",
+        modalFields: [F("Meter (" + UNITS[a.unit] + ")", "meter")] };
+    }
+    if (m.kind === "item") {
+      const a = this.find(m.assetId);
+      return { modalOpen: true, modalHasUnit: false,
+        modalTitle: m.itemId ? "Edit item" : "New maintenance item",
+        modalSub: a.name, modalCta: "Save item",
+        modalFields: [F("Task", "name", "e.g. Engine oil & filter"),
+          F("Interval (" + UNITS[a.unit] + ")", "interval", "500"),
+          F("Last done at (" + UNITS[a.unit] + ")", "last")] };
+    }
+    const a = this.find(m.assetId);
+    const it = a.items.find(i => i.id === m.itemId);
+    return { modalOpen: true, modalHasUnit: false, modalTitle: "Log service", modalSub: it.name + " \u00b7 " + a.code, modalCta: "Save entry",
+      modalFields: [F("Meter at service (" + UNITS[a.unit] + ")", "reading")] };
+  }
+
+  renderVals() {
+    const tab = this.state.tab, rows = this.allRows();
+    const sel = this.find(this.state.assetId);
+    const overdue = rows.filter(r => r.s.overdue), soon = rows.filter(r => r.s.soon);
+    const th = this.thresholdPct;
+    const f = this.state.form;
+
+    const dueItems = rows.slice(0, 6).map(r => ({
+      key: r.item.id, itemName: r.item.name,
+      assetLabel: r.asset.name + " \u00b7 " + r.asset.code,
+      meterLabel: this.fmt(r.asset.meter, r.asset.unit),
+      dueLabel: this.fmt(r.s.due, r.asset.unit),
+      statusText: r.s.statusText, tagClass: r.s.tagClass, barPct: r.s.barPct, barBg: r.s.barBg,
+      onLog: () => this.openLog(r.asset.id, r.item.id)
+    }));
+
+    const assetRows = this.state.assets.map(a => {
+      const st = a.items.map(it => this.status(a, it));
+      const nOver = st.filter(s => s.overdue).length, nSoon = st.filter(s => s.soon).length;
+      return { key: a.id, name: a.name, code: a.code, meterLabel: this.fmt(a.meter, a.unit),
+        statusText: nOver ? nOver + " overdue" : nSoon ? nSoon + " due soon" : "Up to date",
+        tagClass: nOver ? "tag tag-outline" : nSoon ? "tag tag-accent" : "tag tag-neutral",
+        onOpen: () => this.setState({ tab: "detail", assetId: a.id }) };
+    });
+
+    const detailItems = sel ? sel.items.map(it => {
+      const s = this.status(sel, it);
+      return { key: it.id, itemName: it.name,
+        intervalLabel: this.fmt(it.interval, sel.unit), lastLabel: this.fmt(it.last, sel.unit),
+        statusText: s.statusText, tagClass: s.tagClass, barPct: s.barPct, barBg: s.barBg,
+        onLog: () => this.openLog(sel.id, it.id),
+        onEdit: () => this.openEditItem(sel.id, it.id),
+        onDelete: () => this.removeItem(sel.id, it.id) };
+    }) : [];
+
+    const alerts = [...overdue, ...soon].slice(0, 8).map(r => ({
+      key: r.item.id, icon: r.s.overdue ? "alert-triangle" : "clock",
+      text: (r.s.overdue ? "Overdue: " : "Coming up: ") + r.item.name + " on " + r.asset.name,
+      meta: r.s.statusText + " \u00b7 due at " + this.fmt(r.s.due, r.asset.unit),
+      onLog: () => this.openLog(r.asset.id, r.item.id)
+    }));
+
+    const toggle = (key, label) => ({ key, label, on: this.state.notify[key],
+      trackBg: this.state.notify[key] ? "var(--color-accent)" : "transparent",
+      knobBg: this.state.notify[key] ? "var(--color-bg)" : "var(--color-neutral-400)",
+      knobLeft: this.state.notify[key] ? "18px" : "2px",
+      onToggle: () => this.setState({ notify: { ...this.state.notify, [key]: !this.state.notify[key] } }) });
+
+    const tabBg = t => (tab === t || (t === "assets" && tab === "detail")) ? "var(--color-accent)" : "transparent";
+    const tabFg = t => (tab === t || (t === "assets" && tab === "detail")) ? "var(--color-bg)" : "var(--color-text)";
+
+    return {
+      fleetLabel: (this.props.fleetName ?? "Ridgeline Grading") + " \u2014 " + this.state.assets.length + " assets",
+      onDue: tab === "due", onAssets: tab === "assets", onDetail: tab === "detail", onAlerts: tab === "alerts",
+      overdueCount: overdue.length, soonCount: soon.length, assetCount: this.state.assets.length,
+      dueItems, assetRows, detailItems, alerts,
+      toggles: [toggle("overdue", "Overdue items"), toggle("soon", "Approaching interval"), toggle("weekly", "Weekly fleet summary")],
+      thresholdVal: String(th), thresholdLabel: th + "%",
+      setThreshold: e => this.setState({ threshold: Number(e.target.value) }),
+      detailName: sel ? sel.name : "", detailCode: sel ? sel.code : "",
+      detailMeterLabel: sel ? this.fmt(sel.meter, sel.unit) : "",
+      detailHistory: sel ? this.state.history.filter(h => h.assetId === sel.id) : [],
+      goDue: () => this.setState({ tab: "due" }),
+      goAssets: () => this.setState({ tab: "assets" }),
+      goAlerts: () => this.setState({ tab: "alerts" }),
+      backToAssets: () => this.setState({ tab: "assets", assetId: null }),
+      dueTabBg: tabBg("due"), dueTabFg: tabFg("due"),
+      assetsTabBg: tabBg("assets"), assetsTabFg: tabFg("assets"),
+      alertsTabBg: tabBg("alerts"), alertsTabFg: tabFg("alerts"),
+      canInstall: this.state.canInstall, install: this.install,
+      openAddAsset: this.openAddAsset, openEditAsset: this.openEditAsset,
+      openMeter: this.openMeter, openAddItem: this.openAddItem,
+      closeModal: this.closeModal, saveModal: this.save,
+      unitIsHrs: (f.unit ?? "hrs") === "hrs", unitIsMi: f.unit === "mi",
+      pickHours: () => this.setState({ form: { ...f, unit: "hrs" } }),
+      pickMiles: () => this.setState({ form: { ...f, unit: "mi" } }),
+      ...this.modalVals()
+    };
+  }
+}
+
+</script>
+</body>
+</html>
